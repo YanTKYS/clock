@@ -60,6 +60,10 @@
 
 Chromium系ブラウザを主対象に実装しています。表示の切替、タイマーの計測と終了、予定の残り時間・超過・終了表示、ショートカット、設定の保存と初期化は、Chromiumを自動操作して仮想時刻を進める方法で確認しています。主表示が画面幅に収まることは、16:9、4:3、5:4の横長・縦長で `MM:SS` と `HH:MM:SS` の両方について確認しています。
 
+## 変更履歴
+
+主要な変更履歴は [CHANGELOG.md](CHANGELOG.md) を参照してください。
+
 ## ライセンス
 
 自作部分（`iclock.html`、本README、`docs/` のスクリーンショット、`.github/` のworkflow）は [MIT License](LICENSE)（Copyright (c) 2026 YanTKYS）で提供します。
