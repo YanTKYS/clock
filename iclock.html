@@ -269,18 +269,33 @@
       margin-top: .55rem;
     }
 
+    /* <dialog> を全画面の透明な枠として使い、暗幕は ::backdrop で描く。
+       dialog の既定の寸法・余白・枠線・背景を打ち消し、従来の外観を保つ */
     .panel {
       position: fixed;
       inset: 0;
       z-index: 10;
       display: none;
       place-items: center;
+      box-sizing: border-box;
+      width: 100%;
+      height: 100%;
+      max-width: none;
+      max-height: none;
+      margin: 0;
       padding: 1rem;
-      background: rgba(0, 0, 0, .35);
+      border: 0;
+      overflow: visible;
+      background: transparent;
+      color: inherit;
     }
 
-    .panel.open {
+    .panel[open] {
       display: grid;
+    }
+
+    .panel::backdrop {
+      background: rgba(0, 0, 0, .35);
     }
 
     .dialog {
@@ -658,7 +673,7 @@
     </main>
   </div>
 
-  <div id="settingsPanel" class="panel settings-panel" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
+  <dialog id="settingsPanel" class="panel settings-panel" aria-labelledby="settingsTitle">
     <div class="dialog">
       <header>
         <h1 id="settingsTitle">設定</h1>
@@ -725,7 +740,7 @@
         <p class="hint">設定はこのブラウザのlocalStorageに保存され、外部送信されません。</p>
       </div>
     </div>
-  </div>
+  </dialog>
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
@@ -919,6 +934,10 @@
 
       function showToast(message) {
         const toast = $('toast');
+        // モーダルを開いている間は背面が操作不可（inert）になり、最前面でも通知が
+        // 隠れるため、通知をdialog内へ移して表示する
+        const host = isSettingsOpen() ? $('settingsPanel') : document.body;
+        if (toast.parentNode !== host) host.appendChild(toast);
         toast.textContent = message;
         toast.classList.add('show');
         clearTimeout(toastTimer);
@@ -1558,22 +1577,29 @@
       }
 
       function isSettingsOpen() {
-        return $('settingsPanel').classList.contains('open');
+        return $('settingsPanel').open;
       }
 
       function openSettings() {
+        if (isSettingsOpen()) return;
+
         settingsDraft = clone(state);
         renderSettings();
         $('settingsPanel').dataset.mode = state.mode;
-        $('settingsPanel').classList.add('open');
+        $('settingsPanel').showModal();
         $('closeSettings').focus();
       }
 
       function closeSettings() {
         if (!isSettingsOpen()) return;
 
+        $('settingsPanel').close();
+      }
+
+      // 閉じる・保存・Escのどの経路でも、ドラフトの破棄と元ボタンへのフォーカス復帰を行う
+      function handleSettingsClosed() {
         settingsDraft = null;
-        $('settingsPanel').classList.remove('open');
+        if ($('toast').parentNode !== document.body) document.body.appendChild($('toast'));
         $('settingsBtn').focus();
       }
 
@@ -1583,6 +1609,7 @@
         $('agendaTab').addEventListener('click', () => setMode('agenda'));
         $('settingsBtn').addEventListener('click', openSettings);
         $('closeSettings').addEventListener('click', closeSettings);
+        $('settingsPanel').addEventListener('close', handleSettingsClosed);
         $('voiceBtn').addEventListener('click', () => speak('音声を有効化しました'));
         $('startPauseBtn').addEventListener('click', () => (timer.running ? pauseTimer() : startTimer()));
         $('resetBtn').addEventListener('click', () => rebuildTimer());
@@ -1684,17 +1711,14 @@
       }
 
       function handleShortcut(event) {
-        if (event.key === 'Escape') {
-          closeSettings();
-          return;
-        }
-
         // 修飾キー併用はブラウザ側の操作（Ctrl+Rの再読込など）なので、Rのリセットと衝突させない
         if (isSettingsOpen() || event.ctrlKey || event.metaKey || event.altKey) return;
         if (['INPUT', 'TEXTAREA', 'SELECT'].includes(event.target.tagName)) return;
         if (state.mode !== 'timer') return;
 
         if (event.code === 'Space') {
+          // ボタンやリンクではSpaceがネイティブ操作なので、ショートカットで奪わない
+          if (event.target.closest('button, a[href], summary')) return;
           event.preventDefault();
           timer.running ? pauseTimer() : startTimer();
           return;
