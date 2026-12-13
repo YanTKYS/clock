@@ -490,6 +490,111 @@
       border-color: var(--danger) !important;
     }
 
+    /* 大綱: タイマーの「残り時間」と「開始時刻」を、同じ幅の二端（朱と黒）として対にする。
+       どちらも独立した入力で、金の結び目は二つの関係を示す飾りにとどめ、操作には見せない。
+       金は状態を伝える色には使わず、結び目は縁取りで背景から分ける。 */
+    .timer-pair {
+      --pair-red: #ac301c;
+      --pair-black: #211c16;
+      --pair-gold: #d0a344;
+      --pair-knot-edge: #211c16;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 3rem minmax(0, 1fr);
+      grid-template-areas:
+        "name-a . name-b"
+        "input-a knot input-b"
+        "error-a . .";
+      column-gap: 0;
+      row-gap: .35rem;
+      align-items: center;
+    }
+
+    [data-theme="dark"] .timer-pair,
+    :root[data-design="signage"] .timer-pair {
+      --pair-red: #f0876f;
+      --pair-black: var(--text);
+      --pair-knot-edge: var(--text);
+    }
+
+    .pair-name {
+      display: block;
+      padding-top: .4rem;
+      border-top: 6px solid currentColor;
+      font-size: 1.05rem;
+      font-weight: 800;
+    }
+
+    .pair-name-a {
+      grid-area: name-a;
+      color: var(--pair-red);
+    }
+
+    .pair-name-b {
+      grid-area: name-b;
+      color: var(--pair-black);
+    }
+
+    .pair-input-a {
+      grid-area: input-a;
+    }
+
+    .pair-input-b {
+      grid-area: input-b;
+    }
+
+    .pair-error {
+      grid-area: error-a;
+      margin: 0;
+      color: var(--danger);
+      font-size: .9rem;
+      font-weight: 700;
+    }
+
+    .pair-knot {
+      grid-area: knot;
+      position: relative;
+      align-self: stretch;
+    }
+
+    .pair-knot::before {
+      content: "";
+      position: absolute;
+      top: 50%;
+      left: 0;
+      right: 0;
+      height: 3px;
+      transform: translateY(-50%);
+      background: linear-gradient(90deg, var(--pair-red), var(--pair-black));
+    }
+
+    .pair-knot::after {
+      content: "";
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: .9rem;
+      height: .9rem;
+      border: 2px solid var(--pair-knot-edge);
+      background: var(--pair-gold);
+      transform: translate(-50%, -50%) rotate(45deg);
+    }
+
+    .pair-summary {
+      margin: .6rem 0 0;
+      font-weight: 700;
+    }
+
+    @media (forced-colors: active) {
+      .pair-knot::before {
+        background: CanvasText;
+      }
+
+      .pair-knot::after {
+        background: Highlight;
+        border-color: CanvasText;
+      }
+    }
+
     @media (max-width: 720px) {
       .top {
         align-items: flex-start;
@@ -500,6 +605,32 @@
       .timer-announce-row,
       .agenda-row {
         grid-template-columns: 1fr;
+      }
+
+      .timer-pair {
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-areas:
+          "name-a"
+          "input-a"
+          "error-a"
+          "knot"
+          "name-b"
+          "input-b";
+      }
+
+      .pair-knot {
+        height: 2.2rem;
+      }
+
+      .pair-knot::before {
+        top: 0;
+        bottom: 0;
+        left: 50%;
+        right: auto;
+        width: 3px;
+        height: auto;
+        transform: translateX(-50%);
+        background: linear-gradient(180deg, var(--pair-red), var(--pair-black));
       }
 
       #clockMode .main-time,
@@ -688,16 +819,15 @@
 
       <div class="section setting-timer">
         <h2>タイマー</h2>
-        <div class="grid">
-          <label>
-            残り時間（分）
-            <input id="timerDurationInput" type="number" min="1" max="1440" step="1">
-          </label>
-          <label>
-            開始時刻
-            <input id="timerStartTimeInput" type="time">
-          </label>
+        <div class="timer-pair" role="group" aria-label="タイマーの残り時間と開始時刻（それぞれ独立して変更できます）">
+          <label id="timerDurationLabel" class="pair-name pair-name-a" for="timerDurationInput">残り時間（分）</label>
+          <input id="timerDurationInput" class="pair-input pair-input-a" type="number" min="1" max="1440" step="1" aria-describedby="timerDurationError">
+          <p id="timerDurationError" class="pair-error pair-error-a" hidden></p>
+          <span class="pair-knot" aria-hidden="true"></span>
+          <label id="timerStartTimeLabel" class="pair-name pair-name-b" for="timerStartTimeInput">開始時刻</label>
+          <input id="timerStartTimeInput" class="pair-input pair-input-b" type="time">
         </div>
+        <p id="timerPairSummary" class="pair-summary"></p>
         <p class="hint">開始時刻を設定すると、その時刻を通過したときに、設定した残り時間からタイマーを自動開始します。</p>
       </div>
 
@@ -1426,6 +1556,7 @@
         $('rateInput').value = settings.voice.rate;
         $('timerDurationInput').value = settings.timerDurationMinutes;
         $('timerStartTimeInput').value = settings.timerStartTime;
+        updateTimerPairSummary();
         $('agendaOverrunInput').value = settings.agendaOverrunMinutes;
         renderClockAnnouncements();
         renderTimerAnnouncements();
@@ -1501,6 +1632,38 @@
         return String(value ?? '').replace(/[&<>"']/g, (char) => HTML_ESCAPES[char]);
       }
 
+      // 残り時間と開始時刻の要約は、フォームに入力中の値だけから作る。
+      // 予定時刻・終了時刻・保存済みかどうかは推測せず、保存・検証の処理には関与しない。
+      function isValidTimerDurationInput() {
+        const raw = $('timerDurationInput').value;
+        const minutes = Number(raw);
+        return raw !== '' && Number.isInteger(minutes) && minutes >= 1 && minutes <= MAX_TIMER_MINUTES;
+      }
+
+      function setTimerDurationError(invalid) {
+        const input = $('timerDurationInput');
+        const message = $('timerDurationError');
+        input.classList.toggle('invalid', invalid);
+        if (invalid) input.setAttribute('aria-invalid', 'true');
+        else input.removeAttribute('aria-invalid');
+        message.textContent = invalid ? `残り時間（分）は1〜${MAX_TIMER_MINUTES}の整数で入力してください` : '';
+        message.hidden = !invalid;
+      }
+
+      function updateTimerPairSummary() {
+        const durationValid = isValidTimerDurationInput();
+        const startTime = $('timerStartTimeInput').value;
+        if (durationValid) setTimerDurationError(false);
+
+        const duration = durationValid
+          ? `残り時間 ${Number($('timerDurationInput').value)}分`
+          : '残り時間 未確定';
+        const start = startTime
+          ? `開始時刻 ${startTime}（通過時に自動開始）`
+          : '開始時刻 なし（自動開始しない）';
+        $('timerPairSummary').textContent = `入力中: ${duration} ／ ${start}`;
+      }
+
       function collectSettingsFromForm() {
         state.timerDurationMinutes = clampInteger($('timerDurationInput').value, 1, MAX_TIMER_MINUTES, defaults.timerDurationMinutes);
         state.timerStartTime = $('timerStartTimeInput').value;
@@ -1554,6 +1717,7 @@
           });
         };
 
+        setTimerDurationError(false);
         requireNumber('#rateInput', MIN_VOICE_RATE, MAX_VOICE_RATE, false);
 
         if (state.mode === 'clock') {
@@ -1564,6 +1728,7 @@
 
         if (state.mode === 'timer') {
           requireNumber('#timerDurationInput', 1, MAX_TIMER_MINUTES);
+          if (!isValidTimerDurationInput()) setTimerDurationError(true);
           requireNumber('[data-ta][data-k="minutes"]', 0, MAX_TIMER_MINUTES);
         }
 
@@ -1609,6 +1774,8 @@
         $('agendaTab').addEventListener('click', () => setMode('agenda'));
         $('settingsBtn').addEventListener('click', openSettings);
         $('closeSettings').addEventListener('click', closeSettings);
+        $('timerDurationInput').addEventListener('input', updateTimerPairSummary);
+        $('timerStartTimeInput').addEventListener('input', updateTimerPairSummary);
         $('settingsPanel').addEventListener('close', handleSettingsClosed);
         $('voiceBtn').addEventListener('click', () => speak('音声を有効化しました'));
         $('startPauseBtn').addEventListener('click', () => (timer.running ? pauseTimer() : startTimer()));
