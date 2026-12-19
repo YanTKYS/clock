@@ -13,6 +13,9 @@ iClock（`iclock.html`）の主要な変更履歴です。現行の使い方・�
 
 READMEの版は v0.2.8 のままです。
 
+### 2026-12-19
+* GitHub Pages workflow（`.github/workflows/pages.yml`）の依存Actionを更新：`actions/checkout` v6 → v7、`actions/upload-pages-artifact` v4 → v5。`configure-pages`（v6）と `deploy-pages`（v5）は最新のため据え置き。アプリ本体・Pages成果物の内容・実行条件は変更なし（Issue #46）
+
 ### 2026-12-13
 * タイマー設定の「残り時間（分）」と「開始時刻」を、同じ幅の対として並べる表示に変更し、入力中の値の要約と、残り時間が範囲外のときの理由表示を追加（Issue #42）。設定の保存・検証・自動開始・再計測の仕様は変更なし
 
