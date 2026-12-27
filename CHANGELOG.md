@@ -13,6 +13,9 @@ iClock（`iclock.html`）の主要な変更履歴です。現行の使い方・�
 
 READMEの版は v0.2.8 のままです。
 
+### 2026-12-27
+* ブラウザのタブ・ブックマークで識別しやすいよう、`iclock.html` の `<head>` にfavicon（青い角丸背景に白い時計）を追加。SVGをdata URIとして埋め込むため、別ファイル・外部通信は追加なし。アプリの機能・UI・保存形式・Pagesの配備構成は変更なし（Issue #48）
+
 ### 2026-12-19
 * GitHub Pages workflow（`.github/workflows/pages.yml`）の依存Actionを更新：`actions/checkout` v6 → v7、`actions/upload-pages-artifact` v4 → v5。`configure-pages`（v6）と `deploy-pages`（v5）は最新のため据え置き。アプリ本体・Pages成果物の内容・実行条件は変更なし（Issue #46）
 
